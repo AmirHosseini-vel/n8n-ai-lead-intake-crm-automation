@@ -1,0 +1,70 @@
+{
+  "name": "Lead Intake - Error Workflow (AI + CRM)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "83e9d1ee-0e61-4274-b797-9f4c6edad087",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ 'n8n workflow error\\nWorkflow: ' + ($json.workflow?.name ?? 'Unknown') + '\\nLast node: ' + ($json.execution?.lastNodeExecuted ?? 'Unknown') + '\\nError: ' + ($json.execution?.error?.message ?? 'No error message available') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "64259f69-ebc6-40c3-9752-8488b3bd7cdb",
+      "name": "Telegram - Send Error Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        272,
+        0
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "content": "### How it works\n\nThis workflow handles execution errors from the Lead Intake Main Workflow.\n\nThe Error Trigger receives information about a failed workflow execution, including relevant error details. The workflow then sends a Telegram notification to alert the administrator about the failure.\n\nThis helps identify workflow issues and makes it easier to investigate failed executions.\n\nThe workflow is triggered automatically when an assigned workflow encounters an unhandled execution error. It does not handle normal validation failures, since invalid submissions are processed by the main workflow.\n\n### Setup\n\n- Configure a Telegram API credential.\n- Set the destination Telegram Chat ID.\n- Select this workflow as the Error Workflow in the Main Workflow settings.\n\n### Customization\n\nThe Telegram alert message can be customized to include additional execution details, such as the failed node, error message, and execution link.",
+        "height": 384,
+        "width": 688
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -128,
+        -400
+      ],
+      "id": "db16b515-f5db-40fa-9f86-2fe7d2e90808",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Send Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "nodeGroups": []
+}
