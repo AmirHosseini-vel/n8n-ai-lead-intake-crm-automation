@@ -15,6 +15,7 @@ An n8n automation project for a simulated dental clinic. It receives lead submis
 - [Branch Execution Order: Lesson from Test 3](#branch-execution-order-lesson-from-test-3)
 - [Data Tables](#data-tables)
 - [Testing](#testing)
+- [Screenshots](#screenshots)
 - [Requirements](#requirements)
 - [Setup](#setup)
 - [Security Notes](#security-notes)
@@ -236,7 +237,7 @@ The integration was tested locally using the form workflow and synthetic lead da
 | New lead with a unique email | Create a new EspoCRM contact and return `crmStatus = created`. | Passed |
 | Existing email submitted again | Return the existing contact and skip contact creation. | Passed |
 | Low-priority lead | Save lead and AI result; create/reuse CRM contact; do not enter the high-priority email approval path. | Passed |
-| High-priority lead | Create/reuse CRM contact before Telegram waits for human approval; send email only after explicit approval. | Passed |
+| High-priority lead | Create/reuse CRM contact before Telegram waits for human approval; choosing the manual-send option does not send an automated email. | Passed |
 | Invalid lead submission | Save as invalid in `Leads`; do not continue to AI qualification or CRM. | Passed |
 | CRM branch order regression check | Verify that CRM synchronization completes before the Telegram approval wait. | Passed |
 
@@ -289,6 +290,34 @@ The separate evaluation helper creates ten fictional leads and sends them one at
 - No production-grade patient-data compliance, access-control review, retention policy, or audit process is implemented.
 - The evaluation helper submits fictional leads but does not automatically calculate category agreement or score accuracy.
 
+## Screenshots
+
+The screenshots below highlight the CRM integration added in this project. The AI scoring, Telegram approval, and Gmail workflow details that were already covered in the earlier portfolio projects are not repeated here.
+
+### 1. Main Workflow Overview
+
+![Main workflow overview](screenshots/01-main-workflow-overview.png)
+
+The complete workflow layout, showing the existing lead-intake and AI qualification process alongside the new CRM synchronization branch.
+
+### 2. CRM Integration in the Main Workflow
+
+![CRM integration branch in the main workflow](screenshots/02-main-workflow-crm-integration.png)
+
+A closer view of the `Parse AI Output` node and its two branches: CRM synchronization and AI-result storage/priority routing. The CRM branch is positioned to complete before the Telegram approval path can wait for a human response.
+
+### 3. CRM Sub-workflow
+
+![CRM find or create contact sub-workflow](screenshots/03-crm-sub-workflow.png)
+
+The independent CRM module, including input normalization and validation, contact lookup by email, duplicate prevention, contact creation, and the result-return paths.
+
+### 4. EspoCRM Contact Record
+
+![Contact created in EspoCRM](screenshots/04-espocrm-contact-record.png)
+
+An example contact created by the n8n CRM sub-workflow. The record shows the mapped contact details and the lead qualification information stored in its description. The displayed data is fictional test data.
+
 ## Repository Structure
 
 ```text
@@ -302,5 +331,8 @@ n8n-ai-lead-intake-crm-automation/
 │   ├── 04-test-form-workflow.json
 │   └── 05-evaluation-workflow.json
 └── screenshots/
-    └── .gitkeep  (replace/add screenshots later)
+    ├── 01-main-workflow-overview.png
+    ├── 02-main-workflow-crm-integration.png
+    ├── 03-crm-sub-workflow.png
+    └── 04-espocrm-contact-record.png
 ```
