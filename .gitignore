@@ -1,0 +1,21 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local databases and n8n instance data
+*.sqlite
+*.sqlite3
+*.db
+n8n-data/
+
+# Backups and credential exports
+*.backup
+*credentials*.json
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
