@@ -1,0 +1,353 @@
+{
+  "name": "CRM - Find or Create Contact",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "email"
+            },
+            {
+              "name": "firstName"
+            },
+            {
+              "name": "lastName"
+            },
+            {
+              "name": "leadScore",
+              "type": "number"
+            },
+            {
+              "name": "leadCategory"
+            },
+            {
+              "name": "service"
+            },
+            {
+              "name": "phoneNumber"
+            }
+          ]
+        }
+      },
+      "id": "35e2b4de-59e4-46a4-b811-62f86eb3371f",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json ?? {};\n\n// Normalize the email before searching EspoCRM.\nconst email = typeof input.email === 'string'\n  ? input.email.trim().toLowerCase()\n  : '';\n\nconst firstName = typeof input.firstName === 'string'\n  ? input.firstName.trim()\n  : '';\n\nconst lastName = typeof input.lastName === 'string'\n  ? input.lastName.trim()\n  : '';\n\nconst phoneNumber = typeof input.phoneNumber === 'string'\n  ? input.phoneNumber.trim()\n  : '';\n\nconst validationErrors = [];\n\nif (!email) validationErrors.push('missing_email');\nif (!lastName) validationErrors.push('missing_lastName');\nif (!phoneNumber) validationErrors.push('missing_phoneNumber');\n\nreturn [{\n  json: {\n    ...input,\n    email,\n    firstName,\n    lastName,\n    phoneNumber,\n    validationErrors\n  }\n}];"
+      },
+      "id": "a6aea86d-b673-4678-989a-ca2fad820254",
+      "name": "Normalize & Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        272
+      ],
+      "notesInFlow": true,
+      "notes": "Requires email, lastName, and phoneNumber. Email is trimmed and lowercased before CRM search."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2be72d98-f663-4095-8c16-afd5ef77f73b",
+              "leftValue": "={{ $json.validationErrors.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7c36663c-f999-4367-bd8d-03a428cfb0f3",
+      "name": "IF - Required Fields Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        512,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $input.first().json;\n\nreturn [{\n  json: {\n    crmStatus: 'invalid_input',\n    created: false,\n    duplicatePrevented: false,\n    contactId: null,\n    email: lead.email || null,\n    validationErrors: lead.validationErrors ?? []\n  }\n}];"
+      },
+      "id": "da3ae9f2-c5ad-4e67-b263-1532392b11f2",
+      "name": "Return - Invalid Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8080/api/v1/Contact",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "searchParams",
+              "value": "={{ JSON.stringify({ where: [{ type: 'equals', attribute: 'emailAddress', value: $json.email }], maxSize: 2, select: ['id', 'name', 'emailAddress'] }) }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "ad38a76c-76fc-4285-8299-3ede7b69258f",
+      "name": "EspoCRM - Search Contact by Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        768,
+        192
+      ],
+      "notesInFlow": true,
+      "notes": "After import, select the existing 'EspoCRM API Key' Header Auth credential."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f1812854-2303-4aeb-bdaa-afe7bd870681",
+              "leftValue": "={{ Number($json.total ?? 0) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "817ed101-2f29-41b4-aa4d-b54f5aa2938d",
+      "name": "IF - Contact Exists",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const search = $input.first().json;\nconst lead = $('Normalize & Validate Input').first().json;\nconst existing = Array.isArray(search.list) ? search.list[0] : null;\n\nreturn [{\n  json: {\n    crmStatus: 'already_exists',\n    created: false,\n    duplicatePrevented: true,\n    contactId: existing?.id ?? null,\n    contactName: existing?.name ?? null,\n    phoneNumber: lead.phoneNumber,\n    email: lead.email,\n    matchesFound: Number(search.total ?? 0)\n  }\n}];"
+      },
+      "id": "7dd3fe65-a1cd-431e-81b0-c08c11d1c06f",
+      "name": "Return - Existing Contact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8080/api/v1/Contact",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "firstName",
+              "value": "={{ $('Normalize & Validate Input').first().json.firstName }}"
+            },
+            {
+              "name": "lastName",
+              "value": "={{ $('Normalize & Validate Input').first().json.lastName }}"
+            },
+            {
+              "name": "emailAddress",
+              "value": "={{ $('Normalize & Validate Input').first().json.email }}"
+            },
+            {
+              "name": "description",
+              "value": "={{ 'Created by n8n CRM sub-workflow. Lead score: ' + ($('Normalize & Validate Input').first().json.leadScore ?? 'N/A') + '; Lead category: ' + ($('Normalize & Validate Input').first().json.leadCategory || 'N/A') + '; Service: ' + ($('Normalize & Validate Input').first().json.service || 'N/A') }}"
+            },
+            {
+              "name": "phoneNumber",
+              "value": "={{ $('Normalize & Validate Input').first().json.phoneNumber }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "3a8e0bfb-0632-4c03-a974-4111e4b87d2b",
+      "name": "EspoCRM - Create Contact",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1312,
+        304
+      ],
+      "notesInFlow": true,
+      "notes": "After import, select your EspoCRM API Key Header Auth credential. The normalized phone number is included; use the international format accepted by your EspoCRM instance."
+    },
+    {
+      "parameters": {
+        "jsCode": "const created = $input.first().json;\nconst lead = $('Normalize & Validate Input').first().json;\n\nreturn [{\n  json: {\n    crmStatus: 'created',\n    created: true,\n    duplicatePrevented: false,\n    contactId: created.id ?? null,\n    contactName: created.name ?? [lead.firstName, lead.lastName].filter(Boolean).join(' '),\n    phoneNumber: created.phoneNumber ?? lead.phoneNumber,\n    email: created.emailAddress ?? lead.email\n  }\n}];"
+      },
+      "id": "aa9c0a21-93b8-4b7e-b49e-920c5f167871",
+      "name": "Return - Created Contact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1584,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "content": "\n# CRM - Find or Create Contact\n\n## Overview\nThis sub-workflow handles CRM contact synchronization for qualified leads received from the main workflow.\n\nIt uses EspoCRM to check whether a contact already exists and creates a new contact only when no matching record is found.\n\n## Workflow Process\n\n1. **Input Normalization & Validation**\n   - Receives lead information from the main workflow.\n   - Normalizes incoming fields.\n   - Checks required fields before making CRM API requests.\n\n2. **Search Existing Contact**\n   - Searches EspoCRM using the lead's email address.\n   - Uses email as the primary matching criterion.\n\n3. **Duplicate Prevention**\n   - If a matching contact exists, returns the existing contact information.\n   - Skips the contact creation step.\n\n4. **Create New Contact**\n   - Creates a new EspoCRM contact when no matching record is found.\n   - Stores the available lead information and AI qualification details.\n\n5. **Return Result**\n   - Returns the CRM operation status and contact ID to the main workflow.\n   - `crmStatus` indicates whether the contact was created or already existed.\n   - `contactId` identifies the corresponding EspoCRM contact.\n\n## Input Fields\n- email\n- firstName\n- lastName\n- phoneNumber\n- leadScore\n- leadCategory\n- service\n\n## Output\n- `crmStatus`: `created`, `already_exists`, or `invalid_input`\n- `contactId`: EspoCRM contact ID\n\n## Requirements\n- EspoCRM instance\n- Configured EspoCRM API credentials in n8n\n\n## Important\nThe main workflow is responsible for AI qualification and lead processing.\nThis sub-workflow is responsible only for CRM contact synchronization.\nNever expose API keys or other credentials in shared workflow exports.\n",
+        "height": 1136,
+        "width": 848
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -992,
+        -720
+      ],
+      "typeVersion": 1,
+      "id": "e56db395-54a3-48c2-b39d-68e2ec5789ac",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Validate Input": {
+      "main": [
+        [
+          {
+            "node": "IF - Required Fields Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Required Fields Valid": {
+      "main": [
+        [
+          {
+            "node": "EspoCRM - Search Contact by Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return - Invalid Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EspoCRM - Search Contact by Email": {
+      "main": [
+        [
+          {
+            "node": "IF - Contact Exists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Contact Exists": {
+      "main": [
+        [
+          {
+            "node": "Return - Existing Contact",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "EspoCRM - Create Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "EspoCRM - Create Contact": {
+      "main": [
+        [
+          {
+            "node": "Return - Created Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "nodeGroups": []
+}
