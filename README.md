@@ -336,3 +336,9 @@ n8n-ai-lead-intake-crm-automation/
     ├── 03-crm-sub-workflow.png
     └── 04-espocrm-contact-record.png
 ```
+
+## Demo Video
+
+A short walkthrough of the completed project, covering AI-powered lead qualification, EspoCRM contact synchronization, and human-approved follow-ups.
+
+[Watch the Project Demo (3:22)](https://youtu.be/sjZBb4ycAuE)
